@@ -609,6 +609,11 @@ static bool frame() {
         if (f == 165) st("docked the selected fleet"); }
     // BACK + START on a pad (Batocera's HOTKEY + START) leaves the match
     for (auto& d : G.devs) if (d.gc && d.b[B_BACK] && d.b[B_START] && (pr(d, B_START) || pr(d, B_BACK))) { if (G.state == ST_GAME) quitToTitle(); else G.quit = true; usePresses(); }
+    {   // music: title loop in menus, map loop at sea, battle loop while any local player is fighting
+        int mt = MUS_TITLE;
+        if (G.state == ST_GAME) { mt = MUS_MAP; for (int s = 0; s < 4; s++) if (G.side[s].used && !G.side[s].cpu && sideInBattle(s)) mt = MUS_BATTLE; }
+        AU.setMusic(mt);
+    }
     if (G.state == ST_GAME) {
         if (G.paused || G.over) { updateOverlay((float)dt); usePresses(); }
         if (!G.paused && !G.over) for (int s = 0; s < 4; s++) { Dev* d = G.side[s].used ? sideDev(s) : nullptr; if (d && pr(*d, B_START) && !G.side[s].menu) { G.paused = true; G.pauseSel = 0; G.pauser = s; AU.play(SND_UI_OK, 0.6f); usePresses(); break; } }
@@ -664,7 +669,7 @@ static int gameMain() {
     if (!G.ren) { printf("renderer failed: %s\n", SDL_GetError()); return 1; }
     SDL_RendererInfo ri; SDL_GetRendererInfo(G.ren, &ri); printf("renderer: %s\n", ri.name);
     setupTarget();
-    if (!getenv("IH_MUTE")) AU.open();
+    if (!getenv("IH_MUTE")) { AU.open(); AU.loadAssets(GAMEDIR + "/assets"); }
     applyAudioVol();
     Dev kb; kb.id = -1; kb.name = "KEYBOARD"; G.devs.push_back(kb);
 #ifdef IH_WII

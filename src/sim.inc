@@ -165,7 +165,9 @@ static void checkWin() {
         G.over = 1; G.overT = 0; G.winTeam = last; G.resultSel = 0;
         std::string who; for (int s = 0; s < 4; s++) if (G.side[s].used && G.side[s].team == last) who += (who.empty() ? "P" : " + P") + std::to_string(s + 1);
         G.overMsg = last < 0 ? "NO ADMIRAL LEFT" : who + " WINS";
-        AU.play(SND_WIN, 0.8f);
+        bool humanWon = false, anyHuman = false;
+        for (int s = 0; s < 4; s++) if (G.side[s].used && !G.side[s].cpu) { anyHuman = true; if (G.side[s].team == last) humanWon = true; }
+        AU.play(humanWon || !anyHuman || !AU.recorded[SND_LOSE] ? SND_WIN : SND_LOSE, 0.8f);
         printf("game over at %.0f s: %s\n", G.time, G.overMsg.c_str());
     }
 }

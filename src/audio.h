@@ -1,19 +1,30 @@
 // Iron Harbor - synthesized sound effects and an ambient sea loop, mixed in an SDL audio callback.
+// Recorded WAVs in <game>/assets/ (made by Chris in his own Character Forge studio) replace or add to the synth sounds
+// when present; anything missing, or marked do_not_use / needs_fix in assets/manifest.json, keeps the synth version.
 #pragma once
 #include <SDL.h>
 #include <vector>
 #include <cmath>
 #include <cstdio>
+#include <string>
+#include <cstring>
+#include <fstream>
+#include <sstream>
 #include "gfx.h"
 
 enum Snd { SND_GUN, SND_SPLASH, SND_TORP, SND_BOOM, SND_HIT, SND_PING, SND_KLAXON, SND_ERR, SND_UI, SND_UI_OK,
-           SND_WIN, SND_LOSE, SND_AGROUND, SND_MINE, SND_LAUNCH, SND_DOCK, SND_SWEEP, SND_GQ, SND_N };
+           SND_WIN, SND_LOSE, SND_AGROUND, SND_MINE, SND_LAUNCH, SND_DOCK, SND_SWEEP, SND_GQ,
+           SND_GUN_SMALL, SND_PLANE, SND_HORN, SND_SINK, SND_N };   // the last four are recorded-only (silent without assets)
+enum { MUS_TITLE, MUS_MAP, MUS_BATTLE, MUS_N };
 
 struct Audio {
     static const int RATE = 44100;
     SDL_AudioDeviceID dev = 0;
     std::vector<float> snd[SND_N];
-    std::vector<float> music;
+    std::vector<float> music;              // synth sea ambience (stereo), used for any track without a recording
+    std::vector<float> track[MUS_N];       // recorded loops (stereo, interleaved), empty if not delivered
+    double tpos[MUS_N + 1] = {}; float tvol[MUS_N + 1] = {}; int musWant = MUS_TITLE;   // index MUS_N = the synth loop
+    bool recorded[SND_N] = {};
     struct Inst { int s; double pos; float rate, vol, pan; };
     std::vector<Inst> inst;
     float sfxVol = 0.8f, musVol = 0.5f;
@@ -79,9 +90,16 @@ struct Audio {
     static void cb(void* ud, Uint8* stream, int bytes) {
         Audio* a = (Audio*)ud; float* out = (float*)stream; int frames = bytes / 8;
         for (int i = 0; i < frames * 2; i++) out[i] = 0;
-        if (a->musicOn && !a->music.empty()) {
-            static double mpos = 0; int mn = (int)a->music.size() / 2;
-            for (int i = 0; i < frames; i++) { int p = (int)mpos; out[i * 2] += a->music[p * 2] * a->musVol; out[i * 2 + 1] += a->music[p * 2 + 1] * a->musVol; mpos += 1; if (mpos >= mn) mpos -= mn; }
+        if (a->musicOn) {   // crossfade (~1.2 s) between the title / map / battle loops; a missing recording falls back to the synth loop
+            int want = a->track[a->musWant].empty() ? MUS_N : a->musWant;
+            float step = frames / (1.2f * RATE);
+            for (int t = 0; t <= MUS_N; t++) {
+                const std::vector<float>& m = t == MUS_N ? a->music : a->track[t];
+                float v0 = a->tvol[t], v1 = t == want ? std::min(1.f, v0 + step) : std::max(0.f, v0 - step); a->tvol[t] = v1;
+                if (m.empty() || (v0 <= 0 && v1 <= 0)) { if (v1 <= 0 && t != MUS_N) a->tpos[t] = 0; continue; }
+                int mn = (int)m.size() / 2; double& pos = a->tpos[t]; float g = (t == MUS_N ? 1.f : 0.55f) * a->musVol;
+                for (int i = 0; i < frames; i++) { float v = (v0 + (v1 - v0) * i / frames) * g; int p = (int)pos; out[i * 2] += m[p * 2] * v; out[i * 2 + 1] += m[p * 2 + 1] * v; pos += 1; if (pos >= mn) pos -= mn; }
+            }
         }
         for (size_t k = 0; k < a->inst.size(); ) {
             Inst& in = a->inst[k]; const std::vector<float>& s = a->snd[in.s];
@@ -112,8 +130,59 @@ struct Audio {
         SDL_PauseAudioDevice(dev, 0);
         return true;
     }
+    // ------------------------------------------------------------ recorded assets
+    // a WAV converted to float at RATE, mono (sfx) or stereo (music); empty if missing or unreadable
+    std::vector<float> loadWav(const std::string& path, int ch) {
+        SDL_AudioSpec spec; Uint8* buf = nullptr; Uint32 len = 0; std::vector<float> out;
+        if (!SDL_LoadWAV(path.c_str(), &spec, &buf, &len)) return out;
+        SDL_AudioCVT cvt;
+        if (SDL_BuildAudioCVT(&cvt, spec.format, spec.channels, spec.freq, AUDIO_F32SYS, (Uint8)ch, RATE) < 0) { SDL_FreeWAV(buf); return out; }
+        std::vector<Uint8> tmp((size_t)len * (cvt.len_mult > 0 ? cvt.len_mult : 1) + 64);
+        memcpy(tmp.data(), buf, len); SDL_FreeWAV(buf);
+        cvt.buf = tmp.data(); cvt.len = (int)len;
+        if (cvt.needed && SDL_ConvertAudio(&cvt) < 0) return out;
+        int n = (cvt.needed ? cvt.len_cvt : cvt.len) / 4;
+        out.assign((float*)tmp.data(), (float*)tmp.data() + n);
+        float pk = 0; for (float v : out) pk = std::max(pk, std::fabs(v));
+        if (pk > 0.9f) for (float& v : out) v *= 0.9f / pk;
+        return out;
+    }
+    // manifest.json status for a file ("" if not listed): a plain text scan, no JSON library needed
+    static std::string manifestStatus(const std::string& man, const std::string& file) {
+        size_t at = man.find("\"" + file + "\""); if (at == std::string::npos) return "";
+        size_t a = man.rfind('{', at), b = man.find('}', at); if (a == std::string::npos || b == std::string::npos) return "";
+        std::string obj = man.substr(a, b - a); size_t k = obj.find("\"status\""); if (k == std::string::npos) return "";
+        size_t q1 = obj.find('"', obj.find(':', k)); size_t q2 = q1 == std::string::npos ? q1 : obj.find('"', q1 + 1);
+        return q2 == std::string::npos ? "" : obj.substr(q1 + 1, q2 - q1 - 1);
+    }
+    void loadAssets(const std::string& dir) {
+        std::string man; { std::ifstream f(dir + "/manifest.json"); std::stringstream ss; ss << f.rdbuf(); man = ss.str(); }
+        auto usable = [&](const std::string& file) { std::string st = manifestStatus(man, file); return st != "do_not_use" && st != "needs_fix" && st != "waiting_on_rig"; };
+        struct { int id; const char* file; } sfx[] = {
+            { SND_GUN, "gun_big.wav" }, { SND_GUN_SMALL, "gun_small.wav" }, { SND_HIT, "hit_hull.wav" }, { SND_SPLASH, "splash.wav" },
+            { SND_MINE, "mine.wav" }, { SND_PING, "sonar.wav" }, { SND_TORP, "torpedo.wav" }, { SND_PLANE, "plane.wav" },
+            { SND_HORN, "horn.wav" }, { SND_SINK, "sink.wav" }, { SND_WIN, "sting_win.wav" }, { SND_LOSE, "sting_lose.wav" } };
+        int nOk = 0;
+        for (auto& e : sfx) {
+            if (!usable(e.file)) { printf("audio: %s skipped (manifest)\n", e.file); continue; }
+            std::vector<float> v = loadWav(dir + "/" + e.file, 1); if (v.empty()) continue;
+            int fade = std::min((int)v.size() / 4, RATE / 20); for (int i = 0; i < fade; i++) v[v.size() - 1 - i] *= i / (float)fade;   // no click at the end
+            snd[e.id] = v; recorded[e.id] = true; nOk++;
+        }
+        const char* mus[MUS_N] = { "music_title.wav", "music_map.wav", "music_battle.wav" };
+        for (int t = 0; t < MUS_N; t++) {
+            if (!usable(mus[t])) continue;
+            std::vector<float> m = loadWav(dir + "/" + mus[t], 2); int n = (int)m.size() / 2; if (n < RATE * 4) continue;
+            int F = std::min(n / 4, (int)(RATE * 1.5f)), L = n - F;   // fold the last 1.5 s over the start so the loop has no seam
+            std::vector<float> o(m.begin(), m.begin() + (size_t)L * 2);
+            for (int i = 0; i < F; i++) { float w = i / (float)F; for (int c = 0; c < 2; c++) o[i * 2 + c] = m[i * 2 + c] * w + m[(L + i) * 2 + c] * (1 - w); }
+            track[t] = o; nOk++;
+        }
+        printf("audio: %d recorded assets from %s\n", nOk, dir.c_str());
+    }
+    void setMusic(int t) { musWant = t; }
     void play(int s, float vol = 1, float pan = 0, float pitch = 1, Uint32 minGapMs = 30) {
-        if (!dev || vol <= 0.01f) return;
+        if (!dev || vol <= 0.01f || snd[s].empty()) return;
         Uint32 now = SDL_GetTicks(); if (now - lastPlay[s] < minGapMs) return; lastPlay[s] = now;
         SDL_LockAudioDevice(dev);
         if (inst.size() < 48) inst.push_back({ s, 0.0, pitch, vol, clampf(pan, -1, 1) });

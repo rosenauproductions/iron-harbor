@@ -81,7 +81,7 @@ static void bDamage(Battle& b, int bi, int k, float dmg, bool aground = false) {
     if (!aground) { sparks(bi, s.p, 10, Col(255, 190, 90), 140); AU.play(SND_HIT, 0.5f); }
     if (sh.hp <= 0) {
         sh.hp = 0; sh.st = 2; s.sinkT = 0;
-        explode(bi, s.p, 26, G.side[s.owner].col); AU.play(SND_BOOM, 0.75f); b.shake = std::max(b.shake, 14.f);
+        explode(bi, s.p, 26, G.side[s.owner].col); AU.play(SND_BOOM, 0.75f); AU.play(SND_SINK, 0.5f); b.shake = std::max(b.shake, 14.f);
         rumbleSide(s.owner, 400);
         printf("battle %d: P%d %s sunk\n", bi, s.owner + 1, SD[s.t].name);
         if (b.active[s.side] == k) nextActive(b, s.side);
@@ -344,9 +344,9 @@ static void stepBattle(int bi, float dt) {
             if (bAlive(src)) { V2 np = mountPos(src, sh.mount); if (!sh.plane) sh.to += np - sh.from; sh.from = np; sh.p = np; sh.ang = src.ang; if (sh.torp) sh.dir = norm(sh.to - sh.from); }
             if (sh.wait > 0) continue;
             if (!bAlive(src)) { sh.dead = true; continue; }
-            if (sh.plane) AU.play(SND_LAUNCH, 0.3f, 0, 1.5f, 0);
+            if (sh.plane) { if (AU.recorded[SND_PLANE]) AU.play(SND_PLANE, 0.35f, 0, R.range(0.92f, 1.08f), 300); else AU.play(SND_LAUNCH, 0.3f, 0, 1.5f, 0); }
             else if (sh.torp) AU.play(SND_TORP, 0.4f, 0, R.range(0.9f, 1.1f), 0);
-            else { AU.play(SND_GUN, 0.4f, 0, R.range(0.88f, 1.12f), 0); ring(bi, sh.from, 2, 16, Col(255, 230, 160), 0.25f); addPart(bi, P_DOT, sh.from, V2(), 0.12f, Col(255, 220, 150), 9); }
+            else { bool big = src.t == T_BATTLESHIP || !AU.recorded[SND_GUN_SMALL]; AU.play(big ? SND_GUN : SND_GUN_SMALL, big ? 0.45f : 0.35f, 0, R.range(0.92f, 1.08f), 0); ring(bi, sh.from, 2, 16, Col(255, 230, 160), 0.25f); addPart(bi, P_DOT, sh.from, V2(), 0.12f, Col(255, 220, 150), 9); }
             sh.wait = 0; sh.t = 0;
         }
         if (sh.plane) { stepPlane(b, bi, sh, dt); continue; }

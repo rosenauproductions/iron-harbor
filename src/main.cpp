@@ -427,7 +427,7 @@ static int launchFleet(int si, const int* idx, int n) {
     Side& S = G.side[si]; if (n <= 0 || fleetsAtSea(si) >= MAXFLEETS) return -1;
     Fleet f; f.owner = si; f.n = n; for (int i = 0; i < n; i++) { f.s[i] = idx[i]; S.ship[idx[i]].st = 1; }
     f.p = nearestFree(S.harbor + S.hdir * 95 + perp(S.hdir) * R.range(-30, 30)); f.ang = std::atan2(S.hdir.y, S.hdir.x); f.launched = G.time;
-    G.fl.push_back(f); AU.play(SND_LAUNCH, 0.5f);
+    G.fl.push_back(f); if (AU.recorded[SND_HORN]) AU.play(SND_HORN, 0.45f); else AU.play(SND_LAUNCH, 0.5f);
     return (int)G.fl.size() - 1;
 }
 // first ship in harbor of type t, or -1

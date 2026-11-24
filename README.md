@@ -4,7 +4,7 @@ Naval strategy for 1-4 admirals on one screen, any mix of local players and CPU 
 lay hidden minefields, fight close battles at sea, and sail your carrier or troop transport into an enemy harbor.
 Original game by Rosenau Productions. C++17 + SDL2, vector art drawn in code, synthesized sound. Rules and controls: `docs/DESIGN.md`.
 
-## Status (4 Nov 2026)
+## Status (24 Nov 2026)
 - Playable start to finish: lobby (4 seats: admiral / CPU easy-normal-hard / open; free for all or 2v2; classic or random sea),
   strategy map, harbor menu, fleets, mines, sweeping, docking (3 repairs), contacts, battles, captures, results.
 - Maps: generator with mirrored islands (2 admirals west/east, 3-4 in the corners), checked so every harbor can reach every other. Ragged, organic coastlines; each harbor sits in a bay on its home coast; the big middle island is its own shape (not mirrored).
@@ -41,3 +41,11 @@ Headless: `xvfb-run -a -s "-screen 0 1920x1080x24" env IH_MUTE=1 SDL_AUDIODRIVER
 - First box run with Xbox pads and Wii remotes (unpair remotes in Batocera for the direct path), read `ironharbor.log`.
 - Balance: CPU NORMAL can rush a carrier into your harbor in ~1.5 min of map time on NORMAL speed.
 - Ideas: phones as private screens for hidden info (fleet forming, mine laying), online play, Wii speaker cues, Switch Pro gyro aim.
+
+## Recorded audio (optional)
+Put WAVs in `assets/` next to the binary (Batocera: `roms/ports/ironharbor/assets/`). Each one replaces or adds to a synth sound;
+anything missing keeps the synth version, and `assets/manifest.json` entries marked `do_not_use`, `needs_fix` or `waiting_on_rig` are skipped.
+Music: `music_title.wav`, `music_map.wav`, `music_battle.wav` (loops; the last 1.5 s is crossfaded into the start), crossfading by screen.
+Sounds: `gun_big` (battleship), `gun_small` (other guns), `hit_hull`, `splash`, `mine`, `sonar`, `torpedo`, `plane` (carrier strike),
+`horn` (fleet launch), `sink`, `sting_win`, `sting_lose` (`.wav`). Any rate/bit depth SDL reads; converted to 44.1 kHz float on load.
+All of them are Chris's own, made in his Character Forge studio.
