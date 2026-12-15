@@ -4,7 +4,7 @@
 #include "gfx.h"
 #include "audio.h"
 #ifndef __EMSCRIPTEN__
-#include "rosenau/rosenau_splash.h"   // Rosenau Productions 3D studio intro (splash3d version 1)
+#include "rosenau/rosenau_splash.h"   // Rosenau Productions 3D studio intro (splash3d version 2)
 #endif
 #include <cstdio>
 #include <cstdlib>

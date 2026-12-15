@@ -6,7 +6,7 @@ Original game by Rosenau Productions. C++17 + SDL2, vector art drawn in code, sy
 
 ## Status (15 Dec 2026)
 - Studio intro (15 Dec): the Rosenau Productions 3D logo plays for 6.6 s at launch on the box and desktop (any key or button skips it).
-  Files: `src/rosenau/` = splash3d **version 1** from the Game Dev project (`rosenau-intro/splash3d/`); re-copy both files when that
+  Files: `src/rosenau/` = splash3d **version 2** (logo at 70% size) from the Game Dev project (`rosenau-intro/splash3d/`); re-copy both files when that
   version changes. It runs on its own GL 3.3 context before the game's renderer and audio open. Not in the web build; skipped
   for test/screenshot runs (`IH_STATE`, `IH_SHOT`) and with `ROSENAU_SPLASH=0`.
 - Playable start to finish: lobby (4 seats: admiral / CPU easy-normal-hard / open; free for all or 2v2; classic or random sea),

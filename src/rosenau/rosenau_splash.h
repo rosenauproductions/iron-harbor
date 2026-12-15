@@ -109,6 +109,7 @@ static inline float easeOutElastic(float x) { x = clamp01(x); if (x == 0 || x ==
 
 // ---------------------------------------------------------------- timeline (seconds)
 static const float DURATION = 6.6f;
+static const float LOGO_SCALE = 0.70f;   // how big the logo sits on screen (Chris, 15 Dec: 70%)
 static const float T_IGNITE = 2.05f;
 static const int NGROUPS = 22;   // 0-6 ROSENAU letters, 7-17 PRODUCTIONS letters, 18 outer triangle, 19 inner, 20 base, 21 stick+ball
 static inline float letterStart(int i) { return 0.20f + i * 0.13f; }
@@ -363,6 +364,7 @@ struct Splash {
         float u = easeOutCubic(t / T_IGNITE);
         float yaw = (1 - u) * -0.55f + 0.06f * smooth((t - T_IGNITE) / 4.0f), pitch = (1 - u) * 0.18f - 0.02f;
         float dist = 15.5f - 5.4f * u - 0.5f * smooth((t - T_IGNITE) / 4.0f);
+        dist /= LOGO_SCALE;
         tx = 0; ty = -0.05f; ex = tx + dist * sinf(yaw) * cosf(pitch); ey = ty + dist * sinf(pitch); ez = dist * cosf(yaw) * cosf(pitch);
     }
     void stepParticles(float t, const M4* G) {
@@ -387,8 +389,8 @@ struct Splash {
         makeTargets(w, h);
         M4 G[NGROUPS]; float vis[NGROUPS], draw[NGROUPS]; groups(t, G, vis, draw); stepParticles(t, G);
         float ex, ey, ez, tx, ty; camera(t, ex, ey, ez, tx, ty);
-        M4 VP = mMul(mPersp(0.52f, (float)w / h, 0.3f, 80.f), mLook(ex, ey, ez, tx, ty, 0));
-        if ((float)w / h < 1.5f) VP = mMul(mPersp(0.52f * 1.5f / ((float)w / h) * 0.95f, (float)w / h, 0.3f, 80.f), mLook(ex, ey, ez, tx, ty, 0));
+        M4 VP = mMul(mPersp(0.52f, (float)w / h, 0.3f, 120.f), mLook(ex, ey, ez, tx, ty, 0));
+        if ((float)w / h < 1.5f) VP = mMul(mPersp(0.52f * 1.5f / ((float)w / h) * 0.95f, (float)w / h, 0.3f, 120.f), mLook(ex, ey, ez, tx, ty, 0));
         gl::BindFramebuffer(gl::FRAMEBUFFER, msFbo); gl::Viewport(0, 0, w, h);
         gl::ClearColor(0, 0, 0, 1); gl::Clear(gl::COLOR_BUFFER_BIT | gl::DEPTH_BUFFER_BIT);
         gl::Enable(gl::DEPTH_TEST); gl::DepthFunc(gl::LEQUAL); gl::DepthMask(1); gl::Disable(gl::BLEND); gl::Disable(gl::CULL_FACE); gl::Disable(gl::SCISSOR_TEST);
