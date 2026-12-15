@@ -663,6 +663,10 @@ static int gameMain() {
 #endif
     if (getenv("IH_WINDOW")) { wf = 0; sscanf(getenv("IH_WINDOW"), "%dx%d", &ww, &wh); }
 #ifndef __EMSCRIPTEN__
+    // Fullscreen: create the window at the desktop size, because some setups (the box, bare X) never send a resize.
+    if (wf & SDL_WINDOW_FULLSCREEN_DESKTOP) { SDL_DisplayMode dm; if (SDL_GetDesktopDisplayMode(0, &dm) == 0 && dm.w > 0 && dm.h > 0) { ww = dm.w; wh = dm.h; } }
+#endif
+#ifndef __EMSCRIPTEN__
     // Studio intro: plays on its own GL 3.3 context before the game's renderer and audio open. Skipped for test,
     // screenshot and bot runs (IH_SHOT / IH_STATE) and when ROSENAU_SPLASH=0.
     const char* rsp = getenv("ROSENAU_SPLASH");
