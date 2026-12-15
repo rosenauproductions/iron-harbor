@@ -662,8 +662,31 @@ static int gameMain() {
     Uint32 wf = SDL_WINDOW_FULLSCREEN_DESKTOP; int ww = 1280, wh = 720;
 #endif
     if (getenv("IH_WINDOW")) { wf = 0; sscanf(getenv("IH_WINDOW"), "%dx%d", &ww, &wh); }
+#ifndef __EMSCRIPTEN__
+    // Studio intro: plays on its own GL 3.3 context before the game's renderer and audio open. Skipped for test,
+    // screenshot and bot runs (IH_SHOT / IH_STATE) and when ROSENAU_SPLASH=0.
+    const char* rsp = getenv("ROSENAU_SPLASH");
+    bool splash = G.shotFrame < 0 && !getenv("IH_STATE") && !(rsp && rsp[0] == '0');
+    if (splash) {
+        SDL_GL_SetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION, 3); SDL_GL_SetAttribute(SDL_GL_CONTEXT_MINOR_VERSION, 3);
+        SDL_GL_SetAttribute(SDL_GL_CONTEXT_PROFILE_MASK, SDL_GL_CONTEXT_PROFILE_CORE); SDL_GL_SetAttribute(SDL_GL_DOUBLEBUFFER, 1);
+        wf |= SDL_WINDOW_OPENGL;
+    }
+#endif
     G.win = SDL_CreateWindow("Iron Harbor", SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED, ww, wh, wf | SDL_WINDOW_ALLOW_HIGHDPI);
     if (!G.win) { printf("window failed: %s\n", SDL_GetError()); return 1; }
+#ifndef __EMSCRIPTEN__
+    if (splash) {
+        SDL_GLContext gc = SDL_GL_CreateContext(G.win);
+        if (gc) {
+            SDL_GL_SetSwapInterval(1);
+            bool keepGoing = rosenau::playSplash(G.win);
+            SDL_GL_MakeCurrent(G.win, nullptr); SDL_GL_DeleteContext(gc);
+            if (!keepGoing) { SDL_DestroyWindow(G.win); SDL_Quit(); return 0; }
+        } else printf("studio intro skipped (no GL 3.3: %s)\n", SDL_GetError());
+        SDL_GL_ResetAttributes();   // let the game's renderer pick its own context settings
+    }
+#endif
     G.ren = SDL_CreateRenderer(G.win, -1, SDL_RENDERER_ACCELERATED | SDL_RENDERER_PRESENTVSYNC | SDL_RENDERER_TARGETTEXTURE);
     if (!G.ren) G.ren = SDL_CreateRenderer(G.win, -1, SDL_RENDERER_TARGETTEXTURE);
     if (!G.ren) { printf("renderer failed: %s\n", SDL_GetError()); return 1; }

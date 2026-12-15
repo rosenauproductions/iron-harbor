@@ -4,7 +4,11 @@ Naval strategy for 1-4 admirals on one screen, any mix of local players and CPU 
 lay hidden minefields, fight close battles at sea, and sail your carrier or troop transport into an enemy harbor.
 Original game by Rosenau Productions. C++17 + SDL2, vector art drawn in code, synthesized sound. Rules and controls: `docs/DESIGN.md`.
 
-## Status (24 Nov 2026)
+## Status (15 Dec 2026)
+- Studio intro (15 Dec): the Rosenau Productions 3D logo plays for 6.6 s at launch on the box and desktop (any key or button skips it).
+  Files: `src/rosenau/` = splash3d **version 1** from the Game Dev project (`rosenau-intro/splash3d/`); re-copy both files when that
+  version changes. It runs on its own GL 3.3 context before the game's renderer and audio open. Not in the web build; skipped
+  for test/screenshot runs (`IH_STATE`, `IH_SHOT`) and with `ROSENAU_SPLASH=0`.
 - Playable start to finish: lobby (4 seats: admiral / CPU easy-normal-hard / open; free for all or 2v2; classic or random sea),
   strategy map, harbor menu, fleets, mines, sweeping, docking (3 repairs), contacts, battles, captures, results.
 - Maps: generator with mirrored islands (2 admirals west/east, 3-4 in the corners), checked so every harbor can reach every other. Ragged, organic coastlines; each harbor sits in a bay on its home coast; the big middle island is its own shape (not mirrored).

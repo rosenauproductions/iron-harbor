@@ -3,6 +3,9 @@
 // C++17 / SDL2, vector art drawn in code, synthesized sound. (c) Rosenau Productions.
 #include "gfx.h"
 #include "audio.h"
+#ifndef __EMSCRIPTEN__
+#include "rosenau/rosenau_splash.h"   // Rosenau Productions 3D studio intro (splash3d version 1)
+#endif
 #include <cstdio>
 #include <cstdlib>
 #include <string>
