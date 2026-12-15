@@ -463,6 +463,7 @@ static bool playSplash(SDL_Window* win, const SplashOptions& opt = SplashOptions
         else fprintf(stderr, "rosenau splash: no audio device (%s)\n", SDL_GetError());
     }
     bool quit = false; float skipAt = -1;
+    std::vector<SDL_Event> keep;
     Uint64 t0 = SDL_GetPerformanceCounter(); double freq = (double)SDL_GetPerformanceFrequency();
     if (dev) SDL_PauseAudioDevice(dev, 0);
     for (;;) {
@@ -470,6 +471,7 @@ static bool playSplash(SDL_Window* win, const SplashOptions& opt = SplashOptions
         SDL_Event e;
         while (SDL_PollEvent(&e)) {
             if (e.type == SDL_QUIT) { quit = true; SDL_PushEvent(&e); break; }
+            if (e.type == SDL_WINDOWEVENT) { keep.push_back(e); continue; }   // the game still needs these (fullscreen size changes)
             bool press = e.type == SDL_KEYDOWN || e.type == SDL_MOUSEBUTTONDOWN || e.type == SDL_CONTROLLERBUTTONDOWN || e.type == SDL_JOYBUTTONDOWN || e.type == SDL_FINGERDOWN;
             if (press && opt.skippable && t > 0.3f && skipAt < 0) skipAt = t;
         }
@@ -487,6 +489,11 @@ static bool playSplash(SDL_Window* win, const SplashOptions& opt = SplashOptions
     if (depth) gl::Enable(gl::DEPTH_TEST); else gl::Disable(gl::DEPTH_TEST); if (blend) gl::Enable(gl::BLEND); else gl::Disable(gl::BLEND);
     if (cull) gl::Enable(gl::CULL_FACE); else gl::Disable(gl::CULL_FACE); gl::DepthMask(1);
     gl::ClearColor(0, 0, 0, 1); gl::Clear(gl::COLOR_BUFFER_BIT); SDL_GL_SwapWindow(win);
+    // hand the window events back to the game, plus a size event with the size the window has now, so a game that read
+    // its drawable size before the splash (while fullscreen was still settling) resizes to the real one
+    for (auto& e : keep) SDL_PushEvent(&e);
+    { SDL_Event e{}; e.type = SDL_WINDOWEVENT; e.window.event = SDL_WINDOWEVENT_SIZE_CHANGED; e.window.windowID = SDL_GetWindowID(win);
+      SDL_GetWindowSize(win, &e.window.data1, &e.window.data2); SDL_PushEvent(&e); }
     return !quit;
 }
 
